@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+const { run } = require('../src/main');
+const { isEnabled, setEnabled, setUserOption, loadUserConfig, configPath } = require('../src/config');
+
+const cmd = process.argv[2];
+
+switch (cmd) {
+  case 'enable':
+    setEnabled(true);
+    console.log('kaomoji-git enabled (*^▽^*)');
+    break;
+  case 'disable':
+    setEnabled(false);
+    console.log('kaomoji-git disabled (╯︵╰,)');
+    break;
+  case 'status':
+    console.log(isEnabled() ? 'enabled (*^▽^*)' : 'disabled (╯︵╰,)');
+    break;
+  case 'config': {
+    const ALLOWED_KEYS = ['enabled', 'position', 'kaomojiPath'];
+    const key = process.argv[3];
+    const value = process.argv[4];
+    if (!key) {
+      console.log(`Config: ${configPath()}`);
+      console.log(JSON.stringify(loadUserConfig(), null, 2));
+    } else if (!ALLOWED_KEYS.includes(key)) {
+      console.error(`Unknown config key: ${key}. Allowed: ${ALLOWED_KEYS.join(', ')}`);
+      process.exit(1);
+    } else if (value) {
+      setUserOption(key, value);
+      console.log(`Set ${key} = ${value}`);
+    } else {
+      console.log(loadUserConfig()[key] ?? '(not set)');
+    }
+    break;
+  }
+  default:
+    // Hook mode: first arg is the commit message file
+    run(cmd);
+}

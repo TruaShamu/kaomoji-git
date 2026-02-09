@@ -1,0 +1,33 @@
+{
+  "name": "kaomoji-git",
+  "version": "1.0.0",
+  "description": "Auto-add kaomojis to your git commit messages (*^▽^*)",
+  "main": "src/main.js",
+  "bin": {
+    "kaomoji": "./bin/kaomoji",
+    "kaomoji-install": "./bin/kaomoji-install"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "kaomoji.json",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "git",
+    "kaomoji",
+    "emoji",
+    "commit",
+    "hook"
+  ],
+  "author": "sofiayang",
+  "license": "ISC",
+  "type": "commonjs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sofiayang/kaomoji-git"
+  }
+}

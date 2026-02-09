@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { execSync } = require('child_process');
+
+const HOOK_NAME = 'prepare-commit-msg';
+const DEFAULT_HOOKS_DIR = path.join(os.homedir(), '.config', 'kaomoji-git', 'hooks');
+
+/**
+ * Returns the global hooks directory.
+ * Uses existing core.hooksPath if set, otherwise uses our default.
+ */
+function getGlobalHooksDir() {
+  try {
+    const existing = execSync('git config --global core.hooksPath', { encoding: 'utf8' }).trim();
+    if (existing) return existing;
+  } catch {
+    // Not set — use our default
+  }
+  return DEFAULT_HOOKS_DIR;
+}
+
+function install() {
+  const hooksDir = getGlobalHooksDir();
+  const hookPath = path.join(hooksDir, HOOK_NAME);
+
+  if (!fs.existsSync(hooksDir)) {
+    fs.mkdirSync(hooksDir, { recursive: true });
+  }
+
+  // Resolve the bin/kaomoji script path, using forward slashes for shell compat
+  const kaomojiCmd = path.resolve(__dirname, 'kaomoji').replace(/\\/g, '/');
+
+  const hookContent = [
+    '#!/bin/sh',
+    '# kaomoji-git: auto-add kaomoji to commits',
+    `exec node "${kaomojiCmd}" "$1"`,
+    '',
+  ].join('\n');
+
+  if (fs.existsSync(hookPath)) {
+    const existing = fs.readFileSync(hookPath, 'utf8');
+    if (existing.includes('kaomoji-git')) {
+      console.log('kaomoji-git hook already installed ✓');
+      return;
+    }
+    // Back up existing hook
+    fs.copyFileSync(hookPath, hookPath + '.backup');
+    console.log(`Backed up existing ${HOOK_NAME} → ${HOOK_NAME}.backup`);
+  }
+
+  fs.writeFileSync(hookPath, hookContent, { mode: 0o755 });
+
+  // Point git at the global hooks directory
+  if (hooksDir === DEFAULT_HOOKS_DIR) {
+    execSync(`git config --global core.hooksPath "${hooksDir}"`, { encoding: 'utf8' });
+  }
+
+  console.log(`Installed global ${HOOK_NAME} hook (*^▽^*)`);
+  console.log(`Hooks directory: ${hooksDir}`);
+}
+
+function uninstall() {
+  const hooksDir = getGlobalHooksDir();
+  const hookPath = path.join(hooksDir, HOOK_NAME);
+
+  if (!fs.existsSync(hookPath)) {
+    console.log('No hook found to uninstall');
+    return;
+  }
+
+  const content = fs.readFileSync(hookPath, 'utf8');
+  if (!content.includes('kaomoji-git')) {
+    console.log('Hook is not managed by kaomoji-git, skipping');
+    return;
+  }
+
+  fs.unlinkSync(hookPath);
+
+  // Restore backup if it exists
+  if (fs.existsSync(hookPath + '.backup')) {
+    fs.renameSync(hookPath + '.backup', hookPath);
+    console.log('Restored previous hook from backup');
+  }
+
+  // Remove core.hooksPath if we set it and the dir is now empty
+  if (hooksDir === DEFAULT_HOOKS_DIR) {
+    const remaining = fs.readdirSync(hooksDir).filter((f) => !f.endsWith('.backup'));
+    if (remaining.length === 0) {
+      execSync('git config --global --unset core.hooksPath', { encoding: 'utf8' });
+      console.log('Removed global core.hooksPath config');
+    }
+  }
+
+  console.log(`Uninstalled ${HOOK_NAME} hook (╯︵╰,)`);
+}
+
+const cmd = process.argv[2];
+if (cmd === 'uninstall' || cmd === '--uninstall') {
+  uninstall();
+} else {
+  install();
+}
